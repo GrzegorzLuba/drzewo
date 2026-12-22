@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drzewo genealogiczne</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#14171a);--ink:light-dark(#1b1f23,#e9ecef);--bar:#1d3a2c;--barink:#ffffff;--acc:#e07a1f;--muted:light-dark(#5b6470,#a7b0ba);--panel:light-dark(#fbfaf7,#1d2126);--line:light-dark(#e3e0d8,#333a42)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+header{background:var(--bar);color:var(--barink);padding:10px 16px;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center}
+h1{font-size:22px;line-height:1.1;margin:0;font-weight:700}.ttl{flex:1 1 260px}.sub{font-size:14px;opacity:.85;margin-top:4px}@media(max-width:600px){h1{font-size:18px}.sub{font-size:13px}}
+.tools{display:flex;gap:8px;flex-wrap:wrap;align-items:center;position:relative}
+input[type=search]{font:inherit;font-size:16px;padding:8px 12px;border-radius:8px;border:0;width:min(260px,70vw);height:44px}
+button{font:inherit;font-size:15px;height:44px;min-width:44px;padding:0 12px;border-radius:8px;border:1px solid rgba(255,255,255,.35);background:transparent;color:inherit;cursor:pointer}
+button:hover{background:rgba(255,255,255,.12)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#hits{position:absolute;top:48px;left:0;z-index:5;background:var(--panel);color:var(--ink);border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.25);max-height:50vh;overflow:auto;width:min(320px,90vw);display:none}
+#hits button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--ink);height:auto;padding:10px 12px}
+#hits button small{color:var(--muted)}
+main{flex:1;display:flex;min-height:0;position:relative}
+#view{flex:1;overflow:hidden;cursor:grab;touch-action:none;background:#fff}
+#view.drag{cursor:grabbing}
+#view,#view *,#lb,#lb *{-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
+#view svg{transform-origin:0 0;display:block}
+#view .node{cursor:pointer}
+#view .node.sel>path,#view .node.sel>polygon{stroke:#e07a1f;stroke-width:6}
+#view.lin .node:not(.on){opacity:.28}
+aside{width:min(420px,100%);background:var(--panel);border-left:1px solid var(--line);overflow:auto;padding:18px 20px 40px;display:none}
+aside.open{display:block}
+aside h2{font-size:30px;line-height:1.05;margin:4px 0 8px}
+.tag{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:var(--muted)}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 14px;margin:14px 0}
+dt{color:var(--muted)}dd{margin:0}
+.note{font-size:15px;line-height:1.55;border-top:1px solid var(--line);padding-top:12px;white-space:pre-wrap}
+.rel{margin:12px 0}
+.rel b{display:block;font-size:14px;color:var(--muted);font-weight:600}
+.rel a{color:inherit;text-decoration:underline;text-decoration-color:var(--acc);cursor:pointer;margin-right:10px;display:inline-block;padding:4px 0}
+.photos{display:grid;gap:10px;margin:12px 0}
+.photos figure{margin:0}.photos img{width:100%;max-height:420px;object-fit:contain;border-radius:6px;cursor:zoom-in;background:#222;display:block}.photos figcaption{font-size:14px;color:var(--muted);margin-top:4px}
+#close{float:right;color:var(--ink);border-color:var(--line)}
+#lb{position:fixed;inset:0;background:#0b0d0f;display:none;z-index:50;cursor:grab;touch-action:none;overflow:hidden}
+#lb.open{display:block}
+#lb img{position:absolute;left:0;top:0;transform-origin:0 0;max-width:none;user-select:none;-webkit-user-drag:none}
+#lb .bar{position:absolute;top:10px;right:10px;display:flex;gap:8px;z-index:2;color:#fff}#lb .bar button{background:rgba(0,0,0,.55)}
+#lb .cap{position:absolute;left:12px;bottom:12px;color:#fff;font-size:14px;opacity:.8}
+.hint{position:absolute;left:12px;bottom:12px;background:rgba(29,58,44,.9);color:#fff;font-size:14px;padding:6px 10px;border-radius:6px;pointer-events:none}
+@media(max-width:760px){aside{position:absolute;inset:auto 0 0 0;max-height:62%;width:100%;border-left:0;border-top:1px solid var(--line);box-shadow:0 -8px 24px rgba(0,0,0,.2)}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+#pw{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;z-index:50}#pw[hidden]{display:none}
+#pwf{background:#fff;color:#222;border-radius:12px;padding:20px;max-width:360px;width:90%;display:flex;flex-direction:column;gap:12px;font-size:15px}
+#pwf input{font:inherit;height:44px;padding:0 10px;border:1px solid #999;border-radius:8px}
+#pwf button{color:#222;border-color:#999}#pwf button[type=submit]{background:#1f3d2b;color:#fff;border-color:#1f3d2b}
+#pwmsg{color:#b00020;min-height:1.2em;font-size:14px}.pwb{display:flex;gap:8px}
+</style>
+</head>
+<body>
+<header>
+  <div class="ttl"><h1 id="h1">Drzewo genealogiczne</h1><div class="sub">Kliknij na osobę, aby zobaczyć szczegóły</div></div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Szukaj osoby…" autocomplete="off" aria-label="Szukaj osoby">
+    <div id="hits"></div>
+    <button id="lock" hidden>🔒 Pokaż wszystkie daty</button>
+  </div>
+</header>
+<main>
+  <div id="view"></div>
+  <aside id="card" aria-live="polite"></aside>
+  <div class="hint" id="hint">Przeciągnij, aby przesunąć · kółko lub szczypanie, aby przybliżyć · kliknij osobę</div>
+</main>
+<div id="pw" role="dialog" aria-label="Hasło" hidden><form id="pwf"><label for="pwi">Podaj hasło rodzinne, aby zobaczyć daty urodzenia żyjących osób</label><input type="password" id="pwi" autocomplete="current-password"><div id="pwmsg" aria-live="polite"></div><div class="pwb"><button type="submit">Odblokuj</button><button type="button" id="pwx">Anuluj</button></div></form></div>
+<div id="lb" role="dialog" aria-label="Zdjęcie">
+  <div class="bar"><button id="lbprev" aria-label="Poprzednie">←</button><button id="lbnext" aria-label="Następne">→</button><button id="lbin" aria-label="Przybliż">+</button><button id="lbout" aria-label="Oddal">−</button><button id="lbx">Zamknij</button></div>
+  <img id="lbimg" alt="">
+  <div class="cap" id="lbcap"></div>
+</div>
+<div id="gate" role="dialog" aria-label="Hasło do strony" style="position:fixed;inset:0;background:#1d3a2c;display:flex;align-items:center;justify-content:center;z-index:60"><form id="gatef" style="background:#fff;color:#222;border-radius:12px;padding:22px;max-width:360px;width:90%;display:flex;flex-direction:column;gap:12px;font-size:16px"><b style="font-size:20px">Drzewo genealogiczne</b><label for="gatei">Podaj hasło, aby otworzyć stronę</label><input type="password" id="gatei" autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" style="font:inherit;height:44px;padding:0 10px;border:1px solid #999;border-radius:8px"><div id="gatemsg" aria-live="polite" style="color:#b00020;min-height:1.2em;font-size:14px"></div><button type="submit" style="background:#1f3d2b;color:#fff;border-color:#1f3d2b">Otwórz</button></form></div>
+<script>
+{
+const $=i=>document.getElementById(i);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let P={},svg,view=$('view'),s=1,tx=0,ty=0,sel=null,linOn=false;
+
+function apply(){svg.style.transform=`translate(${tx}px,${ty}px) scale(${s})`}
+function fit(){const vb=svg.viewBox.baseVal,w=view.clientWidth,h=view.clientHeight;s=Math.min(w/vb.width,h/vb.height)*0.97;tx=(w-vb.width*s)/2;ty=(h-vb.height*s)/2;apply()}
+function zoomAt(f,cx,cy){const ns=Math.min(Math.max(s*f,0.05),4);tx=cx-(cx-tx)*ns/s;ty=cy-(cy-ty)*ns/s;s=ns;apply()}
+
+function gNode(id){return [...svg.querySelectorAll('g.node')].find(g=>g.querySelector('title')?.textContent===id)}
+function centerOn(id){const g=gNode(id);if(!g)return;const b=g.getBBox(),vb=svg.viewBox.baseVal;
+  // graphviz uses a translate on graph0
+  const m=g.getCTM(),sm=svg.getScreenCTM();const p=svg.createSVGPoint();p.x=b.x+b.width/2;p.y=b.y+b.height/2;
+  const q=p.matrixTransform(m);const target=Math.max(s,0.9);s=target;tx=view.clientWidth/2-q.x*s;ty=view.clientHeight/2-q.y*s;
+  // q is in svg user units relative to svg viewport; viewBox origin 0
+  apply()}
+
+function lineage(id){const on=new Set([id]);const up=x=>(P[x]?.par||[]).forEach(p=>{if(!on.has(p)){on.add(p);up(p)}});const down=x=>(P[x]?.ch||[]).forEach(c=>{if(!on.has(c)){on.add(c);down(c)}});up(id);down(id);(P[id]?.sp||[]).forEach(x=>on.add(x));return on}
+function paintLin(){svg.querySelectorAll('g.node').forEach(g=>g.classList.remove('on'));view.classList.toggle('lin',linOn&&!!sel);if(linOn&&sel){const on=lineage(sel);svg.querySelectorAll('g.node').forEach(g=>{if(on.has(g.querySelector('title')?.textContent))g.classList.add('on')})}}
+
+function link(ids){return ids.length?ids.map(i=>`<a data-go="${esc(i)}">${esc(P[i]?.n||i)}</a>`).join(''):'<span style="color:var(--muted)">brak w drzewie</span>'}
+function show(id,center){const p=P[id];if(!p)return;sel=id;
+  svg.querySelectorAll('g.node.sel').forEach(g=>g.classList.remove('sel'));gNode(id)?.classList.add('sel');
+  const kids=[...new Set(p.ch)];
+  $('card').innerHTML=`<button id="close">Zamknij</button>
+  <span class="tag"><span class="dot" style="background:${p.g?'#d62728':(p.u?'#e6a800':'#2ca02c')}"></span>${p.g?'przypuszczenie – powiązanie bez potwierdzenia':(p.u?'niepewne – są źródła, ale coś się nie zgadza lub czegoś brakuje':'pewne – potwierdzone w księgach lub przez rodzinę')}${p.dir?' · bezpośredni przodek':''}</span>
+  <h2>${esc(p.n)}</h2>
+  <dl>${p.b||p.bp?`<dt>Urodzenie</dt><dd>${esc(p.b)}${p.bp?' · '+esc(p.bp):''}</dd>`:''}${p.d||p.dp?`<dt>Zgon</dt><dd>${esc(p.d)}${p.dp?' · '+esc(p.dp):''}</dd>`:''}${p.bur?`<dt>Pochówek</dt><dd>${esc(p.bur)}</dd>`:''}</dl>
+  ${p.ph.length?`<div class="photos">${p.ph.map((u,k)=>`<figure><img data-src="${esc(u)}" data-k="${k}" alt="Zdjęcie: ${esc(p.n)}"><figcaption>Kliknij zdjęcie, aby otworzyć je na pełnym ekranie</figcaption></figure>`).join('')}</div>`:''}
+  <div class="rel"><b>Rodzice</b>${link(p.par)}</div>
+  <div class="rel"><b>Małżonek</b>${link(p.sp)}</div>
+  <div class="rel"><b>Dzieci</b>${link(kids)}</div>
+  ${p.note?`<div class="note">${esc(p.note)}</div>`:''}`;
+  fixImgs($('card'));$('card').classList.add('open');$('card').scrollTop=0;
+  $('close').onclick=()=>{$('card').classList.remove('open');sel=null;svg.querySelectorAll('g.node.sel').forEach(g=>g.classList.remove('sel'));paintLin()};
+  $('card').querySelectorAll('[data-go]').forEach(a=>a.onclick=()=>show(a.dataset.go,true));
+  $('card').querySelectorAll('.photos img').forEach(im=>im.onclick=()=>openLb(p.ph,+im.dataset.k,p.n));
+  paintLin();if(center)centerOn(id)}
+
+/* lightbox */
+let L={s:1,x:0,y:0,list:[],k:0};const lbimg=$('lbimg');
+function lbApply(){lbimg.style.transform=`translate(${L.x}px,${L.y}px) scale(${L.s})`}
+function lbFit(){const w=innerWidth,h=innerHeight,iw=lbimg.naturalWidth,ih=lbimg.naturalHeight;L.s=Math.min(w/iw,h/ih)*0.95;L.x=(w-iw*L.s)/2;L.y=(h-ih*L.s)/2;lbApply()}
+function openLb(list,k,name){L.list=list;L.k=k;L.name=name;$('hint').style.display='none';$('lbprev').style.display=$('lbnext').style.display=list.length>1?'':'none';lbimg.onload=lbFit;R(list[k]).then(b=>lbimg.src=b).catch(()=>{});$('lbcap').textContent=name+(list.length>1?` · zdjęcie ${k+1} z ${list.length}`:'')+' · kółko, + / − lub dwuklik, aby przybliżyć';$('lb').classList.add('open')}
+function lbZoom(f,cx,cy){const ns=Math.min(Math.max(L.s*f,0.05),8);L.x=cx-(cx-L.x)*ns/L.s;L.y=cy-(cy-L.y)*ns/L.s;L.s=ns;lbApply()}
+$('lbx').onclick=()=>$('lb').classList.remove('open');
+const step=d=>{L.k=(L.k+d+L.list.length)%L.list.length;openLb(L.list,L.k,L.name)};$('lbprev').onclick=()=>step(-1);$('lbnext').onclick=()=>step(1);
+$('lb').addEventListener('dblclick',e=>{if(!e.target.closest('button'))lbZoom(2,e.clientX,e.clientY)});
+$('lbin').onclick=()=>lbZoom(1.4,innerWidth/2,innerHeight/2);$('lbout').onclick=()=>lbZoom(1/1.4,innerWidth/2,innerHeight/2);
+$('lb').addEventListener('wheel',e=>{e.preventDefault();lbZoom(e.deltaY<0?1.15:1/1.15,e.clientX,e.clientY)},{passive:false});
+
+/* generic pan/pinch */
+function panZoom(el,get,set,zoom){const pts=new Map();let last=null,dist=0,moved=0,cap=false;
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;last=e.target;if(e.pointerType==='mouse')e.preventDefault();getSelection()?.removeAllRanges();cap=false;pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=0;if(pts.size===2){const [a,b]=[...pts.values()];dist=Math.hypot(a.x-b.x,a.y-b.y)}});
+  el.addEventListener('pointermove',e=>{if(!pts.has(e.pointerId))return;const pr=pts.get(e.pointerId),c={x:e.clientX,y:e.clientY};pts.set(e.pointerId,c);
+    if(pts.size===1){moved+=Math.abs(c.x-pr.x)+Math.abs(c.y-pr.y);if(moved>4){if(!cap){try{el.setPointerCapture(e.pointerId)}catch(_){}cap=true}const o=get();set(o.x+c.x-pr.x,o.y+c.y-pr.y);el.classList.add('drag')}}
+    else if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);const r=el.getBoundingClientRect();if(dist)zoom(d/dist,(a.x+b.x)/2-r.left,(a.y+b.y)/2-r.top);dist=d;moved+=10}});
+  const up=e=>{pts.delete(e.pointerId);if(pts.size<2)dist=0;el.classList.remove('drag')};
+  el.addEventListener('pointerup',up);el.addEventListener('pointercancel',up);
+  return {moved:()=>moved,target:()=>last}}
+const lbPZ=panZoom($('lb'),()=>({x:L.x,y:L.y}),(x,y)=>{L.x=x;L.y=y;lbApply()},lbZoom);
+addEventListener('keydown',e=>{if(!$('lb').classList.contains('open'))return;if(e.key==='Escape')$('lb').classList.remove('open');if(L.list.length>1&&(e.key==='ArrowRight'||e.key==='ArrowLeft'))step(e.key==='ArrowRight'?1:-1)});
+
+/* search */
+const norm=t=>t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ł/g,'l');
+$('q').addEventListener('input',()=>{const q=norm($('q').value.trim());const h=$('hits');if(!q){h.style.display='none';return}
+  const r=Object.entries(P).filter(([i,p])=>norm(p.n).includes(q)).slice(0,30);
+  h.innerHTML=r.length?r.map(([i,p])=>`<button data-go="${esc(i)}">${esc(p.n)} <small>${esc([p.b&&'ur. '+p.b,p.d&&'zm. '+p.d].filter(Boolean).join(', '))}</small></button>`).join(''):'<button disabled>Nie znaleziono</button>';
+  h.style.display='block';h.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>{h.style.display='none';$('q').value='';show(b.dataset.go,true)})});
+$('q').addEventListener('keydown',e=>{if(e.key==='Enter'){$('hits').querySelector('[data-go]')?.click()}if(e.key==='Escape')$('hits').style.display='none'});
+
+
+
+const B64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));let GK=null;const IMC={};
+function R(u){if(!/^img\//.test(u))return Promise.resolve(u);if(!IMC[u])IMC[u]=fetch(u.replace(/\.jpg$/,'.bin')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(b,0,12)},GK,new Uint8Array(b,12))).then(p=>URL.createObjectURL(new Blob([p],{type:'image/jpeg'})));return IMC[u]}
+function fixImgs(root){root.querySelectorAll('image').forEach(el=>{const u=el.getAttribute('href')||el.getAttribute('xlink:href')||'';if(/^img\//.test(u))R(u).then(b=>{el.setAttribute('href',b);el.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',b)}).catch(()=>{})});root.querySelectorAll('img[data-src]').forEach(el=>R(el.dataset.src).then(b=>el.src=b).catch(()=>{}))}
+function gate(){return new Promise(res=>{$('gatei').focus();$('gatef').onsubmit=async ev=>{ev.preventDefault();$('gatemsg').textContent='Sprawdzam…';
+  try{const g=await fetch('gate.json',{cache:'no-store'}).then(r=>r.json());
+    const km=await crypto.subtle.importKey('raw',new TextEncoder().encode($('gatei').value.trim()),'PBKDF2',false,['deriveKey']);
+    GK=await crypto.subtle.deriveKey({name:'PBKDF2',salt:B64(g.salt),iterations:g.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+    const d=JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:B64(g.iv)},GK,B64(g.ct))));
+    $('gate').remove();$('h1').textContent=d.title;document.title=d.title;$('view').innerHTML='<p style="padding:20px">Wczytuję drzewo…</p>';res([d.people,d.svg])}
+  catch(err){GK=null;$('gatemsg').textContent='Nieprawidłowe hasło.'}}})}
+let first=true;
+function mount(ps,sv){
+  P=ps;view.innerHTML=sv;svg=view.querySelector('svg');
+  const vb=svg.viewBox.baseVal;svg.setAttribute('width',vb.width);svg.setAttribute('height',vb.height);
+  fixImgs(svg);if(first){fit();first=false}else{apply();if(linOn)paintLin()}
+}
+async function unlock(pass){
+  const sec=await fetch('secret.json',{cache:'no-store'}).then(r=>r.json());
+  const b=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));
+  const km=await crypto.subtle.importKey('raw',new TextEncoder().encode(pass),'PBKDF2',false,['deriveKey']);
+  const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b(sec.salt),iterations:sec.iter,hash:'SHA-256'},km,{name:'AES-GCM',length:256},false,['decrypt']);
+  const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:b(sec.iv)},key,b(sec.ct));
+  const d=JSON.parse(new TextDecoder().decode(pt));
+  const keep=sel;mount(d.people,d.svg);
+  if(keep&&P[keep])show(keep,false);
+}
+async function load(){
+  const [ps,sv]=await gate();
+  mount(ps,sv);
+  fetch('secret.json',{method:'HEAD',cache:'no-store'}).then(r=>{if(r.ok)$('lock').hidden=false}).catch(()=>{});
+  $('lock').onclick=()=>{$('pw').hidden=false;$('pwmsg').textContent='';$('pwi').value='';$('pwi').focus()};
+  $('pwx').onclick=()=>{$('pw').hidden=true};
+  $('pwf').onsubmit=async e=>{e.preventDefault();$('pwmsg').textContent='Sprawdzam…';
+    try{await unlock($('pwi').value);$('pw').hidden=true;$('lock').textContent='🔓 Daty odblokowane';$('lock').disabled=true}
+    catch(err){$('pwmsg').textContent='Nieprawidłowe hasło.'}};
+  const pz=panZoom(view,()=>({x:tx,y:ty}),(x,y)=>{tx=x;ty=y;apply()},zoomAt);
+  view.addEventListener('wheel',e=>{e.preventDefault();const r=view.getBoundingClientRect();zoomAt(e.deltaY<0?1.15:1/1.15,e.clientX-r.left,e.clientY-r.top)},{passive:false});
+  view.addEventListener('click',e=>{if(pz.moved()>6)return;const t=(e.target.closest&&e.target.closest('g.node'))?e.target:(pz.target()||e.target);const g=t.closest&&t.closest('g.node');if(!g)return;const id=g.querySelector('title')?.textContent;if(!P[id])return;show(id,false)});
+  addEventListener('resize',()=>{});
+  setTimeout(()=>$('hint').style.display='none',9000);
+  if(location.hash.length>1&&P[location.hash.slice(1)])show(location.hash.slice(1),true);
+}
+load().catch(err=>{view.innerHTML='<p style="padding:20px">Nie udało się wczytać drzewa.</p>';console.error(err)});
+}
+</script>
+</body>
+</html>
