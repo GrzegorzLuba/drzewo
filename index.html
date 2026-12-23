@@ -155,8 +155,9 @@ $('q').addEventListener('keydown',e=>{if(e.key==='Enter'){$('hits').querySelecto
 
 
 const B64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt(0));let GK=null;const IMC={};
-function R(u){if(!/^img\//.test(u))return Promise.resolve(u);if(!IMC[u])IMC[u]=fetch(u.replace(/\.jpg$/,'.bin')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(b,0,12)},GK,new Uint8Array(b,12))).then(p=>URL.createObjectURL(new Blob([p],{type:'image/jpeg'})));return IMC[u]}
-function fixImgs(root){root.querySelectorAll('image').forEach(el=>{const u=el.getAttribute('href')||el.getAttribute('xlink:href')||'';if(/^img\//.test(u))R(u).then(b=>{el.setAttribute('href',b);el.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',b)}).catch(()=>{})});root.querySelectorAll('img[data-src]').forEach(el=>R(el.dataset.src).then(b=>el.src=b).catch(()=>{}))}
+function R(u,n=0){if(!/^img\//.test(u))return Promise.resolve(u);if(!IMC[u])IMC[u]=fetch(u.replace(/\.jpg$/,'.bin')+(n?'?r='+n:'')).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(b=>crypto.subtle.decrypt({name:'AES-GCM',iv:new Uint8Array(b,0,12)},GK,new Uint8Array(b,12))).then(p=>URL.createObjectURL(new Blob([p],{type:'image/jpeg'}))).catch(e=>{delete IMC[u];if(n>=4)throw e;return new Promise(ok=>setTimeout(ok,700*(n+1))).then(()=>R(u,n+1))});return IMC[u]}
+function fixImgs(root){root.querySelectorAll('image[data-src]').forEach(el=>{const u=el.getAttribute('data-src');R(u).then(b=>{el.setAttribute('href',b);el.setAttributeNS('http://www.w3.org/1999/xlink','xlink:href',b);el.removeAttribute('data-src')}).catch(()=>{})});root.querySelectorAll('img[data-src]').forEach(el=>R(el.dataset.src).then(b=>el.src=b).catch(()=>{}))}
+const noImg=sv=>sv.replace(/(?:xlink:)?href="(img\/[^"]+)"/g,'data-src="$1"');
 function gate(){return new Promise(res=>{$('gatei').focus();$('gatef').onsubmit=async ev=>{ev.preventDefault();$('gatemsg').textContent='Sprawdzam…';
   try{const g=await fetch('gate.json',{cache:'no-store'}).then(r=>r.json());
     const km=await crypto.subtle.importKey('raw',new TextEncoder().encode($('gatei').value.trim()),'PBKDF2',false,['deriveKey']);
@@ -166,7 +167,7 @@ function gate(){return new Promise(res=>{$('gatei').focus();$('gatef').onsubmit=
   catch(err){GK=null;$('gatemsg').textContent='Nieprawidłowe hasło.'}}})}
 let first=true;
 function mount(ps,sv){
-  P=ps;view.innerHTML=sv;svg=view.querySelector('svg');
+  P=ps;view.innerHTML=noImg(sv);svg=view.querySelector('svg');
   const vb=svg.viewBox.baseVal;svg.setAttribute('width',vb.width);svg.setAttribute('height',vb.height);
   fixImgs(svg);if(first){fit();first=false}else{apply();if(linOn)paintLin()}
 }
